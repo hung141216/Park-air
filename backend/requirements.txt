@@ -1,0 +1,16 @@
+# Core Framework
+fastapi[all]==0.115.0
+uvicorn[standard]==0.30.0
+ # Database
+sqlalchemy[asyncio]==2.0.35
+asyncpg==0.29.0
+alembic==1.13.3
+ # Auth & Security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+ # Monitoring 
+icmplib==3.0.4
+pysnmp==7.1.0
+apscheduler==3.10.4
+ # Email
+jinja2==3.1.4

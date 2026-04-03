@@ -1,0 +1,73 @@
+
+ 
+services:
+  # ─── Database: PostgreSQL + TimescaleDB ───────────────────
+  db:
+    image: timescale/timescaledb:latest-pg16
+    container_name: db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ndms}
+      POSTGRES_USER: ${POSTGRES_USER:-ndms_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ndms_secret}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - PA_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ndms_user} -d ${POSTGRES_DB:-ndms}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+ 
+  # ─── Backend: FastAPI + APScheduler ───────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-ndms_user}:${POSTGRES_PASSWORD:-ndms_secret}@db:5432/${POSTGRES_DB:-ndms}
+      SECRET_KEY: ${SECRET_KEY:-changeme_in_production}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./backend/static:/app/static
+    networks:
+      - PA_net
+    depends_on:
+      db:
+        condition: service_healthy
+  
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+ 
+  # ─── Frontend: React + Vite ───────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    networks:
+      - PA_net
+    depends_on:
+      - backend
+ 
+volumes:
+  postgres_data:
+ 
+networks:
+  PA_net:
+    driver: bridge
